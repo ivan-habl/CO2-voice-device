@@ -42,7 +42,7 @@ class LGFX : public lgfx::LGFX_Device {
             cfg.dummy_read_bits = 1;
             cfg.readable = true;
             cfg.invert = false;
-            cfg.rgb_order = false;
+            cfg.rgb_order = true;
             cfg.dlen_16bit = false;
             cfg.bus_shared = false;
             _panel_instance.config(cfg);
@@ -55,4 +55,4 @@ extern LGFX lcd;
 extern LGFX_Sprite sprite;
 
 // Отрисовка интерфейса на экране
-void drawInterface(uint16_t co2, float temp, float hum);
+void drawInterface(uint16_t co2, float temp, float hum, uint32_t remaining_sec = 0);

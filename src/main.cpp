@@ -5,6 +5,9 @@
 #include "display.h"
 #include "sensor.h"
 
+const uint32_t ANNOUNCEMENT_INTERVAL = 45 * 60 * 1000; // 45 minutes
+uint32_t lastAnnouncementTime = 0;
+
 void setup() {
     Serial.begin(115200);
     while (!Serial && millis() < 3000)
@@ -38,6 +41,8 @@ void setup() {
 
     // Инициализация I2C и датчика SCD41
     sensorBegin();
+
+    lastAnnouncementTime = millis();
 }
 
 void loop() {
@@ -47,14 +52,36 @@ void loop() {
     }
 
     audio.loop();
+    vTaskDelay(1); // <-- Добавить для стабильности аудио и предотвращения WDT
 
     // Проверка датчика - только когда не воспроизводим
     static uint32_t lastSensorCheck = 0;
+    static uint32_t lastDisplayUpdate = 0;
+    bool needDisplayUpdate = false;
+
     if (!isAudioPlaying && millis() - lastSensorCheck > 1000) {
         lastSensorCheck = millis();
         if (readSensorData()) {
-            drawInterface(current_co2, current_temp, current_hum);
+            needDisplayUpdate = true;
         }
+    }
+
+    if (millis() - lastDisplayUpdate >= 1000) {
+        lastDisplayUpdate = millis();
+        needDisplayUpdate = true;
+    }
+
+    if (needDisplayUpdate) {
+        uint32_t elapsed = millis() - lastAnnouncementTime;
+        uint32_t remaining_sec = (elapsed >= ANNOUNCEMENT_INTERVAL) ? 0 : (ANNOUNCEMENT_INTERVAL - elapsed) / 1000;
+        drawInterface(current_co2, current_temp, current_hum, remaining_sec);
+    }
+
+    if (millis() - lastAnnouncementTime >= ANNOUNCEMENT_INTERVAL) {
+        if (current_co2 > 0) {
+            playCO2Level(current_co2);
+        }
+        lastAnnouncementTime = millis();
     }
 
     // Обработка кнопки
@@ -63,6 +90,7 @@ void loop() {
         if (millis() - lastButtonPress > 300) {
             playCO2Level(current_co2);
             lastButtonPress = millis();
+            lastAnnouncementTime = millis(); // Сброс таймера при ручном запуске
         }
     }
 }
