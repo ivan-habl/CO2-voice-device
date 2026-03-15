@@ -17,4 +17,4 @@
 #define I2S_DIN 2
 
 // --- Пин кнопки ---
-#define BUTTON_PIN 7
+#define BUTTON_PIN 21
