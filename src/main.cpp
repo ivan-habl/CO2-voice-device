@@ -5,7 +5,7 @@
 #include "display.h"
 #include "sensor.h"
 
-const uint32_t ANNOUNCEMENT_INTERVAL = 45 * 60 * 1000; // 45 minutes
+const uint32_t ANNOUNCEMENT_INTERVAL = 30 * 60 * 1000; // 45 minutes
 uint32_t lastAnnouncementTime = 0;
 
 void setup() {

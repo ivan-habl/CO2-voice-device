@@ -36,6 +36,7 @@ void playCO2Level(uint16_t co2) {
         return;
 
     audioQueue.clear();
+    audioQueue.push_back("/000_chime.mp3");
     audioQueue.push_back("/001_level_co2.mp3");
     audioQueue.push_back("/002_sostavlyaet.mp3");
 
@@ -66,6 +67,14 @@ void playCO2Level(uint16_t co2) {
     }
 
     audioQueue.push_back("/003_ppm.mp3");
+
+    if (co2 <= 800) {
+        audioQueue.push_back("/050_v_predelakh.mp3");
+    } else if (co2 <= 1200) {
+        audioQueue.push_back("/051_dopustimyy.mp3");
+    } else {
+        audioQueue.push_back("/052_vysokiy.mp3");
+    }
 
     isAudioPlaying = true;
     needNextFile = true;
