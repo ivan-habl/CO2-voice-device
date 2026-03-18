@@ -79,3 +79,13 @@ void playCO2Level(uint16_t co2) {
     isAudioPlaying = true;
     needNextFile = true;
 }
+
+void playSpecificPhrase(const char *filename) {
+    if (isAudioPlaying)
+        return;
+
+    audioQueue.clear();
+    audioQueue.push_back(filename);
+    isAudioPlaying = true;
+    needNextFile = true;
+}

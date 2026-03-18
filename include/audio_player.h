@@ -18,3 +18,6 @@ void audio_eof_mp3(const char *info);
 
 // Сформировать очередь и начать озвучивание уровня CO2
 void playCO2Level(uint16_t co2);
+
+// Воспроизвести конкретную фразу (файл)
+void playSpecificPhrase(const char *filename);

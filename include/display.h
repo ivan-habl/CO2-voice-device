@@ -55,4 +55,4 @@ extern LGFX lcd;
 extern LGFX_Sprite sprite;
 
 // Отрисовка интерфейса на экране
-void drawInterface(uint16_t co2, float temp, float hum, uint32_t remaining_sec = 0);
+void drawInterface(uint16_t co2, float temp, float hum);

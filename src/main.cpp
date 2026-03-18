@@ -5,8 +5,25 @@
 #include "display.h"
 #include "sensor.h"
 
-const uint32_t ANNOUNCEMENT_INTERVAL = 30 * 60 * 1000; // 45 minutes
-uint32_t lastAnnouncementTime = 0;
+// --- Настройки порогов и гистерезиса ---
+const uint16_t THRESHOLD_WARNING_UP = 800;
+const uint16_t THRESHOLD_WARNING_DOWN = 750;
+
+const uint16_t THRESHOLD_ALARM_UP = 1200;
+const uint16_t THRESHOLD_ALARM_DOWN = 1100;
+
+const uint16_t THRESHOLD_GOOD = 650;
+const uint16_t THRESHOLD_GOOD_HYST = 680;
+
+// --- Переменные состояния ---
+enum CO2State { STATE_NORMAL,
+                STATE_WARNING,
+                STATE_ALARM };
+CO2State currentState = STATE_NORMAL;
+
+bool needsVentilationAlert = false;
+uint32_t timerBelow650Start = 0;
+bool isTimerBelow650Running = false;
 
 void setup() {
     Serial.begin(115200);
@@ -41,8 +58,6 @@ void setup() {
 
     // Инициализация I2C и датчика SCD41
     sensorBegin();
-
-    lastAnnouncementTime = millis();
 }
 
 void loop() {
@@ -63,6 +78,42 @@ void loop() {
         lastSensorCheck = millis();
         if (readSensorData()) {
             needDisplayUpdate = true;
+
+            // --- ЛОГИКА КОНЕЧНОГО АВТОМАТА CO2 ---
+
+            // 1. Проверка на превышения (Движение вверх)
+            if (current_co2 >= THRESHOLD_ALARM_UP && currentState != STATE_ALARM) {
+                currentState = STATE_ALARM;
+                playSpecificPhrase("/061_previshenye_1200ppm.mp3");
+                needsVentilationAlert = true;
+            } else if (current_co2 >= THRESHOLD_WARNING_UP && current_co2 < THRESHOLD_ALARM_UP && currentState == STATE_NORMAL) {
+                currentState = STATE_WARNING;
+                playSpecificPhrase("/060_previshenye_800ppm.mp3");
+                needsVentilationAlert = true;
+            }
+
+            // 2. Проверка на снижение (Гистерезис возврата)
+            if (currentState == STATE_ALARM && current_co2 <= THRESHOLD_ALARM_DOWN) {
+                currentState = STATE_WARNING;
+            } else if (currentState == STATE_WARNING && current_co2 <= THRESHOLD_WARNING_DOWN) {
+                currentState = STATE_NORMAL;
+            }
+
+            // 3. Таймер успешного проветривания
+            if (current_co2 < THRESHOLD_GOOD) {
+                if (needsVentilationAlert) {
+                    if (!isTimerBelow650Running) {
+                        isTimerBelow650Running = true;
+                        timerBelow650Start = millis();
+                    } else if (millis() - timerBelow650Start >= 5 * 60 * 1000) {
+                        playSpecificPhrase("/062_dlitsya_5_minut.mp3");
+                        needsVentilationAlert = false;
+                        isTimerBelow650Running = false;
+                    }
+                }
+            } else if (current_co2 > THRESHOLD_GOOD_HYST) {
+                isTimerBelow650Running = false;
+            }
         }
     }
 
@@ -72,25 +123,17 @@ void loop() {
     }
 
     if (needDisplayUpdate) {
-        uint32_t elapsed = millis() - lastAnnouncementTime;
-        uint32_t remaining_sec = (elapsed >= ANNOUNCEMENT_INTERVAL) ? 0 : (ANNOUNCEMENT_INTERVAL - elapsed) / 1000;
-        drawInterface(current_co2, current_temp, current_hum, remaining_sec);
+        // Так как таймера автоматического информирования больше нет,
+        // передаем 0 в качестве оставшегося времени (или можно убрать параметр из функции в будущем)
+        drawInterface(current_co2, current_temp, current_hum);
     }
 
-    if (millis() - lastAnnouncementTime >= ANNOUNCEMENT_INTERVAL) {
-        if (current_co2 > 0) {
-            playCO2Level(current_co2);
-        }
-        lastAnnouncementTime = millis();
-    }
-
-    // Обработка кнопки
+    // Обработка кнопки - запускает озвучивание текущего уровня вручную
     static uint32_t lastButtonPress = 0;
     if (digitalRead(BUTTON_PIN) == LOW) {
         if (millis() - lastButtonPress > 300) {
             playCO2Level(current_co2);
             lastButtonPress = millis();
-            lastAnnouncementTime = millis(); // Сброс таймера при ручном запуске
         }
     }
 }
